@@ -3,8 +3,8 @@
   "short_name": "Blot",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#eef2ff",
-  "theme_color": "#eef2ff",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "orientation": "portrait",
   "icons": [
     {
