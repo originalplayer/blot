@@ -195,7 +195,7 @@
     }
     .cell-btn:active { background: var(--accent-soft); transform: none; }
     .cell-btn.next-bidder {
-      background: rgba(99, 102, 241, 0.06);
+      background: rgba(99, 102, 241, 0.08);
     }
 
     /* Small Dealer Badge inside Cell */
@@ -215,9 +215,10 @@
       color: var(--accent); font-weight: 700; background: var(--accent-soft);
       padding: 1px 6px; border-radius: 8px;
     }
-    .next-bid-dot {
-      display: inline-block; width: 7px; height: 7px; border-radius: 50%;
-      background: var(--accent); opacity: 0.7;
+    .next-bid-label {
+      font-size: 0.72rem; font-weight: 800; color: var(--accent);
+      background: #ffffff; border: 1px dashed #818cf8;
+      padding: 1px 5px; border-radius: 6px; letter-spacing: 0.01em;
     }
     .blot-wrap {
       display: inline-flex; align-items: center; justify-content: center; gap: 2px;
@@ -472,7 +473,6 @@
       }
     }
 
-    // Re-acquire wake lock automatically if user switches tabs/apps and returns
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && state.keepAwake) {
         requestWakeLock();
@@ -491,6 +491,23 @@
         order.push((dealerIdx + step) % n);
       }
       return order;
+    }
+
+    // A round is complete only when every player has a bid AND an outcome (Made or Blot)
+    function isRoundComplete(rIdx) {
+      for (let pIdx = 0; pIdx < state.players.length; pIdx++) {
+        const entry = state.scores[`${rIdx}_${pIdx}`];
+        if (!entry || entry.bid === null || entry.bid === undefined || entry.made === null || entry.made === undefined) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    // A round is ready to play if it's Round 0 or the previous round is completely finished
+    function isRoundReady(rIdx) {
+      if (rIdx === 0) return true;
+      return isRoundComplete(rIdx - 1);
     }
 
     function getNextBidder(rIdx) {
@@ -685,17 +702,18 @@
 
       ROUNDS.forEach((r, rIdx) => {
         const roundDealerIdx = getDealerForRound(rIdx);
-        const nextBidderIdx = getNextBidder(rIdx);
+        const ready = isRoundReady(rIdx);
+        const nextBidderIdx = ready ? getNextBidder(rIdx) : null;
 
         bodyHTML += `<tr><td class="sticky-col ${r.color}">${r.cards} ${r.trump}</td>`;
         state.players.forEach((_, pIdx) => {
           const entry = state.scores[`${rIdx}_${pIdx}`];
           const isDealer = pIdx === roundDealerIdx;
-          const isNextBidder = pIdx === nextBidderIdx;
+          const isNextBidder = ready && (pIdx === nextBidderIdx);
           const dealerTag = isDealer ? `<span class="dealer-tag" title="Dealer">D</span>` : '';
           
           let display = isNextBidder
-            ? '<span class="next-bid-dot" title="Next to bid"></span>'
+            ? '<span class="next-bid-label" title="Next to bid">Bid</span>'
             : '<span style="color:#cbd5e1;">·</span>';
 
           if (entry && entry.bid !== null && entry.bid !== undefined) {
@@ -727,6 +745,10 @@
       const hasBid = existing && existing.bid !== null && existing.bid !== undefined;
 
       if (!hasBid) {
+        if (!isRoundReady(rIdx)) {
+          alert(`Round ${rIdx + 1} is not ready yet.\nFinish marking Made or Blot for all players in Round ${rIdx} first.`);
+          return;
+        }
         const nextBidderIdx = getNextBidder(rIdx);
         if (nextBidderIdx !== null && nextBidderIdx !== pIdx) {
           const nextName = state.players[nextBidderIdx];
